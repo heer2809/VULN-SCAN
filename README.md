@@ -1,4 +1,5 @@
 # VULN-SCAN
+<<<<<<< HEAD
 
 **Automated Vulnerability Assessment & Security Posture Platform**
 
@@ -159,3 +160,6 @@ All HTTP/scan integration tests run strictly against ephemeral local `127.0.0.1`
 - Export support for SARIF and JSON formats alongside PDF reports.
 - Authenticated session/header support for authorized internal web apps.
 - Diff comparisons across historical scans for the same target.
+=======
+AI-Assisted Automated Vulnerability Assessment and Penetration Testing Platform for identifying security weaknesses, analyzing vulnerabilities, assessing risk severity, and generating security reports.
+>>>>>>> 9ac8ffbfc8dc88677019eca5ebceb134095b12ba
