@@ -64,6 +64,21 @@ def test_health_and_tools_endpoints(api_client: TestClient) -> None:
     assert body["headers"]["available"] is True
 
 
+def test_payload_ml_endpoints(api_client: TestClient) -> None:
+    status = api_client.get("/api/ml/status")
+    assert status.status_code == 200
+    assert status.json()["available"] is True
+
+    result = api_client.post(
+        "/api/ml/analyze",
+        json={"payload": "' OR 1=1 --"},
+    )
+    assert result.status_code == 200
+    body = result.json()
+    assert body["classification"] in ("anomaly", "benign")
+    assert 0.0 <= body["anomaly_probability"] <= 1.0
+
+
 def test_authorization_and_target_guards(api_client: TestClient) -> None:
     unauth = api_client.post(
         "/api/scans",

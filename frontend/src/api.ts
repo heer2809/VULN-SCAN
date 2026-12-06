@@ -4,6 +4,8 @@ import type {
   ReportRecord,
   Scan,
   ScanProfile,
+  PayloadAnalysis,
+  PayloadMLStatus,
   ToolsStatus,
 } from "./types";
 
@@ -76,4 +78,10 @@ export const api = {
       method: "DELETE",
     }),
   getReportDownloadUrl: (reportId: string) => `${API_BASE}/reports/${reportId}/download`,
+  getPayloadMLStatus: () => request<PayloadMLStatus>("/ml/status"),
+  analyzePayload: (payload: string) =>
+    request<PayloadAnalysis>("/ml/analyze", {
+      method: "POST",
+      body: JSON.stringify({ payload }),
+    }),
 };

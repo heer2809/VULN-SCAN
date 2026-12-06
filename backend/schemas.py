@@ -25,6 +25,12 @@ class ScanCreateRequest(BaseModel):
     )
 
 
+class PayloadAnalysisRequest(BaseModel):
+    """Payload submitted to the optional HTTP parameter classifier."""
+
+    payload: str = Field(..., min_length=1, max_length=20_000)
+
+
 class ScanEventResponse(BaseModel):
     id: int
     scan_id: str

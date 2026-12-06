@@ -95,3 +95,28 @@ export interface ToolStatusItem {
 }
 
 export type ToolsStatus = Record<string, ToolStatusItem>;
+
+export interface PayloadMLStatus {
+  available: boolean;
+  message: string;
+  model_path?: string;
+  metadata?: {
+    algorithm: string;
+    train_rows: number;
+    test_rows: number;
+    binary_accuracy: number;
+    binary_macro_f1: number;
+    family_accuracy: number;
+  };
+}
+
+export interface PayloadAnalysis {
+  payload_preview: string;
+  classification: "anomaly" | "benign";
+  anomaly_probability: number;
+  attack_type: string;
+  attack_probability: number;
+  risk_level: "low" | "medium" | "high" | "critical";
+  family_probabilities: Record<string, number>;
+  model: PayloadMLStatus["metadata"];
+}

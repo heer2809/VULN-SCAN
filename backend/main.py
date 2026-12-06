@@ -11,8 +11,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
 from backend.scanner_orchestrator import resolve_modules, submit_scan_async
+from backend.ml_payload import payload_classifier
 from backend.schemas import (
     FindingResponse,
+    PayloadAnalysisRequest,
     ReportResponse,
     ScanCreateRequest,
     ScanDetailResponse,
@@ -64,6 +66,22 @@ def tools_status() -> dict[str, Any]:
         "tls": {"available": True, "message": "SSL/TLS Inspector ready."},
         "config": {"available": True, "message": "Passive Web Config Checker ready."},
     }
+
+
+@app.get("/api/ml/status")
+def payload_ml_status() -> dict[str, Any]:
+    """Return payload classifier availability and held-out dataset metrics."""
+    return payload_classifier.status()
+
+
+@app.post("/api/ml/analyze")
+def analyze_payload(payload_request: PayloadAnalysisRequest) -> dict[str, Any]:
+    """Classify an HTTP parameter value without sending any data to an external service."""
+    try:
+        return payload_classifier.predict(payload_request.payload)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
 
 
 @app.get("/api/stats")

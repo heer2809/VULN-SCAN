@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   Trash2,
   AlertOctagon,
+  BrainCircuit,
 } from "lucide-react";
 import { api } from "./api";
 import { FindingDetailModal } from "./components/FindingDetailModal";
@@ -19,13 +20,15 @@ import { SeverityChart } from "./components/SeverityChart";
 import type {
   DashboardStats,
   Finding,
+  PayloadAnalysis,
+  PayloadMLStatus,
   ReportRecord,
   Scan,
   ScanProfile,
   ToolsStatus,
 } from "./types";
 
-type NavTab = "overview" | "findings" | "history";
+type NavTab = "overview" | "findings" | "ml" | "history";
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<NavTab>("overview");
@@ -46,19 +49,25 @@ export const App: React.FC = () => {
   const [generatingReportId, setGeneratingReportId] = useState<string | null>(null);
   const [deletingReportId, setDeletingReportId] = useState<string | null>(null);
   const [bannerError, setBannerError] = useState<string | null>(null);
+  const [payloadMLStatus, setPayloadMLStatus] = useState<PayloadMLStatus | null>(null);
+  const [payloadInput, setPayloadInput] = useState("");
+  const [payloadResult, setPayloadResult] = useState<PayloadAnalysis | null>(null);
+  const [payloadAnalyzing, setPayloadAnalyzing] = useState(false);
 
   const loadCoreData = useCallback(async () => {
     try {
-      const [statsRes, scansRes, reportsRes, toolsRes] = await Promise.all([
+      const [statsRes, scansRes, reportsRes, toolsRes, payloadMLRes] = await Promise.all([
         api.getStats(),
         api.listScans(50),
         api.listReports(),
         api.getToolsStatus(),
+        api.getPayloadMLStatus(),
       ]);
       setStats(statsRes);
       setScans(scansRes);
       setReports(reportsRes);
       setTools(toolsRes);
+      setPayloadMLStatus(payloadMLRes);
       setBannerError(null);
 
       if (!activeScan && scansRes.length > 0) {
@@ -129,6 +138,18 @@ export const App: React.FC = () => {
       await loadCoreData();
     } finally {
       setSubmittingScan(false);
+    }
+  };
+
+  const handleAnalyzePayload = async () => {
+    if (!payloadInput.trim()) return;
+    setPayloadAnalyzing(true);
+    try {
+      setPayloadResult(await api.analyzePayload(payloadInput));
+    } catch (err) {
+      setBannerError(err instanceof Error ? err.message : "Payload analysis failed.");
+    } finally {
+      setPayloadAnalyzing(false);
     }
   };
 
@@ -214,6 +235,13 @@ export const App: React.FC = () => {
             Findings &amp; Remediation
           </button>
           <button
+            className={`nav-btn ${activeTab === "ml" ? "active" : ""}`}
+            onClick={() => setActiveTab("ml")}
+          >
+            <BrainCircuit size={17} />
+            ML Payload Intelligence
+          </button>
+          <button
             className={`nav-btn ${activeTab === "history" ? "active" : ""}`}
             onClick={() => setActiveTab("history")}
           >
@@ -248,6 +276,8 @@ export const App: React.FC = () => {
                 ? "Security Assessment Command Center"
                 : activeTab === "findings"
                 ? "Vulnerability Findings & Remediation"
+                : activeTab === "ml"
+                ? "ML Payload Intelligence"
                 : "Scan History & PDF Security Reports"}
             </h1>
             <p>
@@ -501,6 +531,111 @@ export const App: React.FC = () => {
               </table>
             </div>
           </section>
+        )}
+
+        {activeTab === "ml" && (
+          <div className="grid-2">
+            <section className="panel">
+              <div className="panel-header">
+                <h2 className="panel-title">Analyze HTTP Parameter Payload</h2>
+                <span className={`pill-badge ${payloadMLStatus?.available ? "cyan" : ""}`}>
+                  {payloadMLStatus?.available ? "Model Ready" : "Model Unavailable"}
+                </span>
+              </div>
+              <p className="panel-copy">
+                Test a parameter value locally against the trained HTTP payload dataset. No request leaves this application.
+              </p>
+              <textarea
+                className="payload-input mono"
+                value={payloadInput}
+                onChange={(event) => setPayloadInput(event.target.value)}
+                placeholder="Example: &#039; OR 1=1 --"
+                maxLength={20000}
+              />
+              <button
+                className="btn-primary"
+                onClick={handleAnalyzePayload}
+                disabled={payloadAnalyzing || !payloadInput.trim() || !payloadMLStatus?.available}
+              >
+                <BrainCircuit size={16} />
+                {payloadAnalyzing ? "Analyzing..." : "Run ML Classification"}
+              </button>
+            </section>
+
+            <section className="panel">
+              <div className="panel-header">
+                <h2 className="panel-title">Classification Result</h2>
+                {payloadResult && (
+                  <span className={`risk-badge risk-${payloadResult.risk_level}`}>
+                    {payloadResult.risk_level.toUpperCase()} RISK
+                  </span>
+                )}
+              </div>
+              {payloadResult ? (
+                <div className="ml-result">
+                  <div className="ml-score-row">
+                    <div>
+                      <div className="stat-label">Classification</div>
+                      <div className={`ml-classification ${payloadResult.classification}`}>
+                        {payloadResult.classification.toUpperCase()}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="stat-label">Anomaly Probability</div>
+                      <div className="stat-value">{(payloadResult.anomaly_probability * 100).toFixed(1)}%</div>
+                    </div>
+                  </div>
+                  {payloadResult.attack_type !== "norm" && (
+                    <div className="attack-callout">
+                      <span>Predicted family</span>
+                      <strong className="mono">{payloadResult.attack_type}</strong>
+                      <span>{(payloadResult.attack_probability * 100).toFixed(1)}% confidence</span>
+                    </div>
+                  )}
+                  <div className="family-bars">
+                    {Object.entries(payloadResult.family_probabilities).map(([label, probability]) => (
+                      <div className="family-bar" key={label}>
+                        <div>
+                          <span className="mono">{label}</span>
+                          <span>{(probability * 100).toFixed(1)}%</span>
+                        </div>
+                        <div className="bar-track">
+                          <div
+                            className="bar-fill"
+                            style={{ width: `${Math.max(2, probability * 100)}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="empty-state">
+                  <BrainCircuit size={34} />
+                  <p>Submit a payload to generate a risk classification and family probabilities.</p>
+                </div>
+              )}
+            </section>
+
+            <section className="panel model-card">
+              <div className="panel-header">
+                <h2 className="panel-title">Model Provenance</h2>
+                <span className="pill-badge purple">Held-out Test Metrics</span>
+              </div>
+              {payloadMLStatus?.metadata ? (
+                <div className="metric-grid">
+                  <div><span>Algorithm</span><strong>{payloadMLStatus.metadata.algorithm}</strong></div>
+                  <div><span>Training rows</span><strong className="mono">{payloadMLStatus.metadata.train_rows.toLocaleString()}</strong></div>
+                  <div><span>Test rows</span><strong className="mono">{payloadMLStatus.metadata.test_rows.toLocaleString()}</strong></div>
+                  <div><span>Binary accuracy</span><strong className="mono">{(payloadMLStatus.metadata.binary_accuracy * 100).toFixed(2)}%</strong></div>
+                  <div><span>Macro F1</span><strong className="mono">{(payloadMLStatus.metadata.binary_macro_f1 * 100).toFixed(2)}%</strong></div>
+                  <div><span>Family accuracy</span><strong className="mono">{(payloadMLStatus.metadata.family_accuracy * 100).toFixed(2)}%</strong></div>
+                </div>
+              ) : (
+                <p className="panel-copy">{payloadMLStatus?.message || "No model metadata available."}</p>
+              )}
+            </section>
+          </div>
         )}
 
         {activeTab === "history" && (
